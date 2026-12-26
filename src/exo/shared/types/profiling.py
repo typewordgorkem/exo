@@ -53,6 +53,19 @@ class MemoryUsage(FrozenModel):
             gpu_working_set=gpu_working_set,
         )
 
+    def with_gpu_memory(
+        self, total: int, free: int, *, override_memory: int | None
+    ) -> Self:
+        """This report with a discrete GPU's own memory in place of the system's."""
+        return self.model_copy(
+            update={
+                "ram_total": Memory.from_bytes(total),
+                "ram_available": Memory.from_bytes(
+                    free if override_memory is None else override_memory
+                ),
+            }
+        )
+
 
 class DiskUsage(FrozenModel):
     """Disk space usage for the models directory."""

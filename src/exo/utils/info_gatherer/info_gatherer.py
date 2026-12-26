@@ -4,6 +4,7 @@ import sys
 import tomllib
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from importlib.metadata import PackageNotFoundError, distribution
 from subprocess import CalledProcessError
 from typing import Self, cast
 
@@ -370,6 +371,39 @@ def _has_nvml_cuda() -> bool:
         return False
 
 
+def _has_mlx_cuda_build() -> bool:
+    """Whether MLX here computes on an NVIDIA GPU, told without importing MLX: that would
+    create a CUDA context, and take video memory, in a process that never computes."""
+    for name in ("mlx-cuda-13", "mlx-cuda-12"):
+        try:
+            distribution(name)
+            return True
+        except PackageNotFoundError:
+            continue
+    return False
+
+
+def _cuda_memory() -> tuple[int, int] | None:
+    """Total and free video memory in bytes of the GPU MLX uses (the first one), or None if
+    the driver can't be asked."""
+    try:
+        import pynvml as nvml  # pyright: ignore[reportMissingModuleSource]
+    except ImportError:
+        return None
+    try:
+        nvml.nvmlInit()
+        try:
+            info = nvml.nvmlDeviceGetMemoryInfo(  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+                nvml.nvmlDeviceGetHandleByIndex(0)
+            )
+            return cast(int, info.total), cast(int, info.free)
+        finally:
+            nvml.nvmlShutdown()
+    except nvml.NVMLError as error:
+        logger.warning(f"Can't read the GPU's memory, reporting system memory: {error}")
+        return None
+
+
 class NodeBackends(TaggedModel):
     backends: list[Backend]
 
@@ -524,14 +558,19 @@ class InfoGatherer:
             if override_memory_env
             else None
         )
+        mlx_uses_cuda = _has_mlx_cuda_build()
         while True:
             try:
-                await self.info_sender.send(
-                    MemoryUsage.from_psutil(
-                        override_memory=override_memory,
-                        gpu_working_set=self._gpu_working_set,
-                    )
+                usage = MemoryUsage.from_psutil(
+                    override_memory=override_memory,
+                    gpu_working_set=self._gpu_working_set,
                 )
+                # A discrete GPU holds the model in its own memory, not in the system's
+                if mlx_uses_cuda and (memory := await to_thread.run_sync(_cuda_memory)):
+                    usage = usage.with_gpu_memory(
+                        *memory, override_memory=override_memory
+                    )
+                await self.info_sender.send(usage)
             except Exception as e:
                 logger.opt(exception=e).warning("Error gathering memory usage")
             await anyio.sleep(memory_poll_rate)

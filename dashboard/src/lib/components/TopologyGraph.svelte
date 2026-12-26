@@ -18,6 +18,7 @@
     type NodeInfo,
   } from "$lib/stores/app.svelte";
   import { DEVICE_SILENCE_MS } from "$lib/utils/instance_health";
+  import { patchChildren } from "$lib/utils/patch_children";
 
   interface Props {
     class?: string;
@@ -171,22 +172,37 @@
     return hotColor;
   }
 
+  // Draws on a hidden copy, then changes only what differs on the visible one:
+  // this runs on every /state poll
   function renderGraph() {
     if (!svgContainer || !data) return;
 
-    d3.select(svgContainer).selectAll("*").remove();
+    const draft = svgContainer.cloneNode(false) as SVGSVGElement;
+    draft.style.cssText =
+      "position:absolute;visibility:hidden;pointer-events:none";
+    svgContainer.after(draft);
+    try {
+      drawGraph(svgContainer, draft);
+      patchChildren(svgContainer, draft);
+    } finally {
+      draft.remove();
+    }
+  }
+
+  function drawGraph(container: SVGSVGElement, target: SVGSVGElement) {
+    if (!data) return;
 
     const nodes = data.nodes || {};
     const edges = data.edges || [];
     const nodeIds = Object.keys(nodes);
 
-    const rect = svgContainer.getBoundingClientRect();
+    const rect = container.getBoundingClientRect();
     const width = rect.width;
     const height = rect.height;
     const centerX = width / 2;
     const centerY = height / 2;
 
-    const svg = d3.select(svgContainer);
+    const svg = d3.select(target);
 
     // Add defs for clip paths and filters
     const defs = svg.append("defs");
@@ -608,6 +624,7 @@
       const nodeG = nodesGroup
         .append("g")
         .attr("class", "graph-node")
+        .attr("data-key", nodeInfo.id)
         .style("cursor", onNodeClick ? "pointer" : "default")
         .style("opacity", notResponding ? 0.35 : isFilteredOut ? 0.5 : 1);
 
@@ -1292,7 +1309,7 @@
       stroke-dashoffset: 0;
     }
     to {
-      stroke-dashoffset: -10;
+      stroke-dashoffset: -8; /* one dash and gap, so the loop has no jump */
     }
   }
 </style>

@@ -335,7 +335,9 @@ def prefill(
 
     is_pipeline = _has_pipeline_communication_layer(model)
 
-    prefill_step_size = 4096
+    # Every device must use the same size. A chunk's working memory grows with it: 4096
+    # ran a 16 GB graphics card out of memory
+    prefill_step_size = 1024
 
     try:
         if is_pipeline and num_tokens >= prefill_step_size:

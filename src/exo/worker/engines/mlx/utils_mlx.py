@@ -815,6 +815,9 @@ def mlx_force_oom(size: int = 200000) -> None:
     mx.eval(f)
 
 
+CUDA_CACHE_LIMIT = Memory.from_mb(256)
+
+
 def set_wired_limit_for_model(model_size: Memory):
     """
     A context manager to temporarily change the wired limit.
@@ -824,6 +827,9 @@ def set_wired_limit_for_model(model_size: Memory):
     to exiting the context manager.
     """
     if not mx.metal.is_available():
+        # MLX keeps freed buffers up to 95% of a CUDA card's total memory, more than the
+        # desktop leaves free: a prompt ran out of memory that was only cached
+        mx.set_cache_limit(CUDA_CACHE_LIMIT.in_bytes)
         return
 
     max_rec_size = Memory.from_bytes(

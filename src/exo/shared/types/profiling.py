@@ -9,6 +9,10 @@ from exo.shared.types.memory import Memory
 from exo.shared.types.thunderbolt import ThunderboltIdentifier
 from exo.utils.pydantic_ext import FrozenModel
 
+# Video memory a model leaves free on a discrete GPU: prompts need it, and so does the
+# desktop drawn by the same card, which flickers without it
+GPU_MEMORY_RESERVE = Memory.from_gb(2.5)
+
 
 class MemoryUsage(FrozenModel):
     ram_total: Memory
@@ -17,7 +21,8 @@ class MemoryUsage(FrozenModel):
     swap_available: Memory
     # The most memory a Mac's GPU should use (Metal's recommended working set, about 75% of
     # the RAM). macOS keeps the rest for itself, so a model can't use all of a Mac's free
-    # memory. None where it isn't known.
+    # memory. On a discrete GPU, its free memory less GPU_MEMORY_RESERVE. None where it
+    # isn't known.
     gpu_working_set: Memory | None = None
 
     @classmethod
@@ -57,12 +62,14 @@ class MemoryUsage(FrozenModel):
         self, total: int, free: int, *, override_memory: int | None
     ) -> Self:
         """This report with a discrete GPU's own memory in place of the system's."""
+        available = Memory.from_bytes(
+            free if override_memory is None else override_memory
+        )
         return self.model_copy(
             update={
                 "ram_total": Memory.from_bytes(total),
-                "ram_available": Memory.from_bytes(
-                    free if override_memory is None else override_memory
-                ),
+                "ram_available": available,
+                "gpu_working_set": max(available - GPU_MEMORY_RESERVE, Memory()),
             }
         )
 

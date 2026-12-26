@@ -8,6 +8,7 @@
     TopologyEdge,
   } from "$lib/stores/app.svelte";
   import { debugMode, topologyData } from "$lib/stores/app.svelte";
+  import { modelMemoryGB } from "$lib/utils/model_size";
 
   interface Props {
     model: {
@@ -16,6 +17,7 @@
       base_model?: string;
       quantization?: string;
       storage_size_megabytes?: number;
+      memory_size_megabytes?: number;
     };
     isLaunching?: boolean;
     downloadStatus?: {
@@ -179,10 +181,10 @@
     expandedNodes = next;
   }
 
-  // Use actual storage_size_megabytes from API if available, otherwise fall back to estimate
+  // Use the actual size from the API if available, otherwise fall back to estimate
   const estimatedMemory = $derived(
     model.storage_size_megabytes
-      ? Math.round(model.storage_size_megabytes / 1024)
+      ? Math.round(modelMemoryGB(model))
       : estimateMemoryGB(model.id, model.name),
   );
 

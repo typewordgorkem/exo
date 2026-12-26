@@ -9,11 +9,13 @@
   import { getNodesWithModelDownloaded } from "$lib/utils/downloads";
   import { getRecentEntries } from "$lib/stores/recents.svelte";
   import { addToast } from "$lib/stores/toast.svelte";
+  import { modelMemoryGB } from "$lib/utils/model_size";
 
   interface ModelInfo {
     id: string;
     name?: string;
     storage_size_megabytes?: number;
+    memory_size_megabytes?: number;
     base_model?: string;
     quantization?: string;
     supports_tensor?: boolean;
@@ -158,7 +160,7 @@
         if (typeof ramTotal === "number") totalRamBytes += ramTotal;
       }
 
-      const modelSizeBytes = (model.storage_size_megabytes || 0) * 1024 * 1024;
+      const modelSizeBytes = modelMemoryGB(model) * 1024 ** 3;
       result.set(model.id, {
         available: modelSizeBytes > 0 && totalRamBytes >= modelSizeBytes,
         nodeNames: nodeIds.map(getNodeName),

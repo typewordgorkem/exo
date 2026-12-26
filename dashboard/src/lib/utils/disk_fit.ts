@@ -38,6 +38,8 @@ export type DiskFit =
 export function checkDiskFit(
   modelBytes: number,
   devices: DeviceSpace[],
+  /** What it takes in memory, when that isn't its download size */
+  memoryBytes = modelBytes,
 ): DiskFit {
   if (modelBytes <= 0 || devices.length === 0) return { fits: true };
   const needs = (device: DeviceSpace) =>
@@ -49,7 +51,7 @@ export function checkDiskFit(
   const memoryWithRoom = devices
     .filter(hasRoom)
     .reduce((sum, device) => sum + Math.max(device.freeMemoryBytes, 0), 0);
-  if (memoryWithRoom >= modelBytes) return { fits: true };
+  if (memoryWithRoom >= memoryBytes) return { fits: true };
   // Name the device short on disk that has the most memory to offer
   const short = devices
     .filter((device) => !hasRoom(device))

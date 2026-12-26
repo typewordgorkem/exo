@@ -84,3 +84,10 @@ test("a model partly downloaded needs only the rest", () => {
     "Not enough disk space: needs 125 GB more, 108 GB free on studio-a",
   );
 });
+
+test("memory is checked by what the model takes there, not by its download", () => {
+  // One device has the space for a 30 GB download that takes 20 GB of memory
+  const devices = [device("mini", 1, 8), device("studio-a", 100, 24)];
+  assert.equal(checkDiskFit(30 * GB, devices).fits, false);
+  assert.equal(checkDiskFit(30 * GB, devices, 20 * GB).fits, true);
+});

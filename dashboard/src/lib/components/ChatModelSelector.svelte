@@ -1,9 +1,12 @@
 <script lang="ts" module>
+  import { modelMemoryGB } from "$lib/utils/model_size";
+
   export interface ChatModelInfo {
     id: string;
     name: string;
     base_model: string;
     storage_size_megabytes: number;
+    memory_size_megabytes?: number;
     capabilities: string[];
     family: string;
     quantization: string;
@@ -61,7 +64,7 @@
           .filter(
             (m) =>
               m.base_model === baseModel &&
-              (m.storage_size_megabytes || 0) / 1024 <= memoryGB &&
+              modelMemoryGB(m) <= memoryGB &&
               (m.storage_size_megabytes || 0) > 0,
           )
           .sort(
@@ -159,7 +162,7 @@
   }
 
   function fitsInMemory(m: ChatModelInfo): boolean {
-    return getModelSizeGB(m) <= totalMemoryGB && getModelSizeGB(m) > 0;
+    return modelMemoryGB(m) <= totalMemoryGB && getModelSizeGB(m) > 0;
   }
 
   /** For a given base_model name, find the biggest quant variant that fits in memory. */

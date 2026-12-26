@@ -124,6 +124,7 @@
   } from "$lib/utils/disk_fit";
   import { devicesMissingRdma } from "$lib/utils/rdma";
   import type { ChatUploadedFile } from "$lib/types/files";
+  import { modelMemoryGB } from "$lib/utils/model_size";
 
   const chatStarted = $derived(hasStartedChat());
   const minimized = $derived(isTopologyMinimized());
@@ -421,7 +422,7 @@
     const combinedGB = onboardingCombinedGB;
     const candidates = models
       .filter((m) => {
-        const sizeGB = getModelSizeGB(m);
+        const sizeGB = getModelMemoryGB(m);
         return sizeGB > singleGB && sizeGB <= combinedGB && m.family;
       })
       .sort((a, b) => getModelSizeGB(a) - getModelSizeGB(b));
@@ -777,6 +778,7 @@
     id: string;
     name?: string;
     storage_size_megabytes?: number;
+    memory_size_megabytes?: number;
   }): string {
     const sizeGB = getModelSizeGB(model);
     const size = `${sizeGB >= 10 ? Math.round(sizeGB) : sizeGB.toFixed(1)} GB`;
@@ -1108,6 +1110,7 @@
       id: string;
       name?: string;
       storage_size_megabytes?: number;
+      memory_size_megabytes?: number;
       tasks?: string[];
       hugging_face_id?: string;
       is_custom?: boolean;
@@ -1522,7 +1525,7 @@
       error.startsWith("No cycles found with sufficient memory")
     ) {
       const model = models.find((m) => m.id === modelId);
-      const sizeGB = model ? getModelSizeGB(model) : 0;
+      const sizeGB = model ? getModelMemoryGB(model) : 0;
       const where = onSelectedDevices
         ? "on the selected devices"
         : "on your devices";
@@ -1560,11 +1563,22 @@
     id: string;
     name?: string;
     storage_size_megabytes?: number;
+    memory_size_megabytes?: number;
   }): number {
     if (model.storage_size_megabytes) {
       return model.storage_size_megabytes / 1024;
     }
     return estimateMemoryGB(model.id, model.name);
+  }
+
+  // The memory it takes to run, which can be less than its download
+  function getModelMemoryGB(model: {
+    id: string;
+    name?: string;
+    storage_size_megabytes?: number;
+    memory_size_megabytes?: number;
+  }): number {
+    return modelMemoryGB(model) || getModelSizeGB(model);
   }
 
   // Calculate available memory in the cluster (in GB)
@@ -1611,6 +1625,7 @@
     id: string;
     name?: string;
     storage_size_megabytes?: number;
+    memory_size_megabytes?: number;
   }): DiskFit {
     if (!data) return { fits: true };
     const memoized = diskFitMemo.get(model.id);
@@ -1631,6 +1646,7 @@
           downloadedBytes: has?.downloadedBytes ?? 0,
         };
       }),
+      getModelMemoryGB(model) * 1024 * 1024 * 1024,
     );
     diskFitMemo.set(model.id, fit);
     return fit;
@@ -1646,8 +1662,9 @@
     id: string;
     name?: string;
     storage_size_megabytes?: number;
+    memory_size_megabytes?: number;
   }): ModelMemoryFitStatus {
-    const modelSizeGB = getModelSizeGB(model);
+    const modelSizeGB = getModelMemoryGB(model);
     if (modelSizeGB <= availableMemoryGB()) {
       return getModelDiskFit(model).fits ? "fits_now" : "no_disk_space";
     }
@@ -1662,6 +1679,7 @@
     id: string;
     name?: string;
     storage_size_megabytes?: number;
+    memory_size_megabytes?: number;
   }): boolean {
     return getModelDiskFit(model).fits;
   }
@@ -1671,6 +1689,7 @@
     id: string;
     name?: string;
     storage_size_megabytes?: number;
+    memory_size_megabytes?: number;
   }): boolean {
     return getModelMemoryFitStatus(model) === "fits_now";
   }
@@ -3958,6 +3977,7 @@
       name: m.name ?? "",
       base_model: m.base_model ?? "",
       storage_size_megabytes: m.storage_size_megabytes ?? 0,
+      memory_size_megabytes: m.memory_size_megabytes ?? 0,
       capabilities: m.capabilities ?? [],
       family: m.family ?? "",
       quantization: m.quantization ?? "",
@@ -4466,6 +4486,7 @@
         name: m.name ?? "",
         base_model: m.base_model ?? "",
         storage_size_megabytes: m.storage_size_megabytes ?? 0,
+        memory_size_megabytes: m.memory_size_megabytes ?? 0,
         capabilities: m.capabilities ?? [],
         family: m.family ?? "",
         quantization: m.quantization ?? "",
@@ -7749,6 +7770,7 @@
                   name: m.name ?? "",
                   base_model: m.base_model ?? "",
                   storage_size_megabytes: m.storage_size_megabytes ?? 0,
+                  memory_size_megabytes: m.memory_size_megabytes ?? 0,
                   capabilities: m.capabilities ?? [],
                   family: m.family ?? "",
                   quantization: m.quantization ?? "",

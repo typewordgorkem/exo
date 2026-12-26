@@ -245,6 +245,7 @@ markers = [
   "slow: marks tests as slow (deselected by default)",
   "cluster: starts real exo nodes on this machine with exo.testkit (deselected by default; run with -m 'cluster and not slow')",
 ]
-env = ["EXO_TESTS=1"]
+# MLX_ENABLE_TF32: as the runner sets it
+env = ["EXO_TESTS=1", "MLX_ENABLE_TF32=0"]
 addopts = "-m 'not slow and not cluster' --ignore=tests --ignore=tmp"
 filterwarnings = ["ignore:builtin type Swig:DeprecationWarning"]

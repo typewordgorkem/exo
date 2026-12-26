@@ -114,6 +114,10 @@ def entrypoint(
 
     logger.info(f"Fast synch flag: {os.environ['MLX_METAL_FAST_SYNCH']}")
 
+    # MLX multiplies float32 matrices in TF32 on NVIDIA GPUs, which keeps 10 bits of
+    # mantissa: results change with how a prompt is chunked, and differ from a Mac's.
+    os.environ.setdefault("MLX_ENABLE_TF32", "0")
+
     # Import main after setting global logger - this lets us just import logger from this module
     try:
         event_sender_downcast: MpSender[RunnerEvent] = cast(

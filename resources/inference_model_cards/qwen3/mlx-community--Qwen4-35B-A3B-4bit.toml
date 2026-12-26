@@ -11,7 +11,7 @@ base_model = "Qwen4 35B A3B"
 capabilities = ["text", "thinking", "thinking_toggle"]
 reasoning_dialect = "post_last_user"
 context_length = 262144
-backends = ["MlxMetal"]
+backends = ["MlxMetal", "MlxCuda"]
 # The vision tower is not loaded, and the hashed n-gram table (11.5 GB) stays in the
 # downloaded files: its rows are read while running.
 [storage_size]

@@ -1,5 +1,10 @@
 <script lang="ts">
   import { exoYellow } from "$lib/utils/brand_colors";
+  import {
+    graphicsCardLabel,
+    graphicsCardSvg,
+    NVIDIA_MODEL,
+  } from "$lib/utils/graphics_card";
   import { onMount, onDestroy } from "svelte";
   import * as d3 from "d3";
   import {
@@ -915,6 +920,24 @@
           .attr("height", trackpadHeight)
           .attr("fill", "rgba(255,255,255,0.08)")
           .attr("rx", 2);
+      } else if (modelLower === NVIDIA_MODEL) {
+        iconBaseWidth = nodeRadius * 1.9;
+        iconBaseHeight = nodeRadius * 0.9;
+        nodeG
+          .append("g")
+          .attr("transform", `translate(${nodeInfo.x}, ${nodeInfo.y})`)
+          .html(
+            graphicsCardSvg({
+              width: iconBaseWidth,
+              height: iconBaseHeight,
+              memoryPercent: ramUsagePercent,
+              clipId: `card-${clipPathId}`,
+              label: graphicsCardLabel(node.system_info?.chip),
+              stroke: wireColor,
+              strokeWidth,
+              memoryColor: exoYellow(0.75),
+            }),
+          );
       } else {
         // Default/Unknown - holographic hexagon
         const hexRadius = nodeRadius * 0.6;

@@ -449,7 +449,12 @@
     const memGB = Math.round(totalMem / (1024 * 1024 * 1024));
     const name = node.friendly_name || "Your Mac";
     const modelId = (node.system_info?.model_id || "macbook pro").toLowerCase();
-    return { name, memoryGB: memGB || 36, deviceType: modelId };
+    return {
+      name,
+      memoryGB: memGB || 36,
+      deviceType: modelId,
+      chip: node.system_info?.chip,
+    };
   });
 
   let showContinueButton = $state(false);
@@ -5552,6 +5557,7 @@
               >
                 <DeviceIcon
                   deviceType={userDeviceInfo.deviceType}
+                  chip={userDeviceInfo.chip}
                   cx={0}
                   cy={0}
                   size={110}

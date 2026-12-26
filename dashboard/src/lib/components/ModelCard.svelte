@@ -1,5 +1,6 @@
 <script lang="ts">
   import { exoYellow } from "$lib/utils/brand_colors";
+  import { graphicsCardSvg, NVIDIA_MODEL } from "$lib/utils/graphics_card";
   import type {
     DownloadProgress,
     NodeInfo,
@@ -187,11 +188,12 @@
 
   function getDeviceType(
     name: string,
-  ): "macbook" | "studio" | "mini" | "unknown" {
+  ): "macbook" | "studio" | "mini" | "nvidia" | "unknown" {
     const lower = name.toLowerCase();
     if (lower.includes("macbook")) return "macbook";
     if (lower.includes("studio")) return "studio";
     if (lower.includes("mini")) return "mini";
+    if (lower === NVIDIA_MODEL) return "nvidia";
     return "unknown";
   }
 
@@ -296,7 +298,7 @@
     let placementNodes: Array<{
       id: string;
       deviceName: string;
-      deviceType: "macbook" | "studio" | "mini" | "unknown";
+      deviceType: "macbook" | "studio" | "mini" | "nvidia" | "unknown";
       totalGB: number;
       currentUsedGB: number;
       modelUsageGB: number;
@@ -1009,6 +1011,19 @@
                     />
                   {/if}
                 </g>
+              {:else if node.deviceType === "nvidia"}
+                {@html graphicsCardSvg({
+                  width: node.iconSize * 1.25,
+                  height: node.iconSize * 0.6,
+                  memoryPercent: node.isUsed
+                    ? node.newPercent
+                    : node.currentPercent,
+                  clipId: `card-${filterId}-${node.id.replace(/[^a-zA-Z0-9]/g, "-")}`,
+                  label: "",
+                  stroke: node.isUsed ? exoYellow() : "#4B5563",
+                  strokeWidth: 1.5,
+                  memoryColor: node.isUsed ? exoYellow() : "#374151",
+                })}
               {:else}
                 <!-- Unknown device - hexagon -->
                 <g

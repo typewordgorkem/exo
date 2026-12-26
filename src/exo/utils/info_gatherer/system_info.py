@@ -2,9 +2,10 @@ import platform
 import socket
 import sys
 from subprocess import CalledProcessError
+from typing import cast
 
 import psutil
-from anyio import run_process
+from anyio import run_process, to_thread
 
 from exo.shared.types.memory import Memory
 from exo.shared.types.profiling import InterfaceType, NetworkInterfaceInfo
@@ -132,14 +133,35 @@ async def get_network_interfaces() -> list[NetworkInterfaceInfo]:
     return interfaces_info
 
 
+def _nvidia_gpu_name() -> str | None:
+    """The name of the first NVIDIA GPU, or None on a machine without one."""
+    try:
+        import pynvml as nvml  # pyright: ignore[reportMissingModuleSource]
+    except ImportError:
+        return None
+    try:
+        nvml.nvmlInit()
+        try:
+            name = nvml.nvmlDeviceGetName(  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+                nvml.nvmlDeviceGetHandleByIndex(0)
+            )
+            return cast(str, name)
+        finally:
+            nvml.nvmlShutdown()
+    except nvml.NVMLError:
+        return None
+
+
 async def get_model_and_chip() -> tuple[str, str]:
-    """Get Mac system information using system_profiler."""
+    """The device's model and chip: from system_profiler on a Mac, and the graphics card on
+    a machine that has an NVIDIA one."""
     model = "Unknown Model"
     chip = "Unknown Chip"
 
     # TODO: better non mac support
     if sys.platform != "darwin":
-        return (model, chip)
+        gpu_name = await to_thread.run_sync(_nvidia_gpu_name)
+        return ("NVIDIA GPU", gpu_name) if gpu_name else (model, chip)
 
     try:
         process = await run_process(

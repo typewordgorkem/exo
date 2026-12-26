@@ -1,5 +1,10 @@
 <script lang="ts">
   import { exoYellow } from "$lib/utils/brand_colors";
+  import {
+    graphicsCardLabel,
+    graphicsCardSvg,
+    NVIDIA_MODEL,
+  } from "$lib/utils/graphics_card";
   /**
    * DeviceIcon — renders a device icon as an SVG <g> element.
    * Uses the exact same proportional math as TopologyGraph.svelte
@@ -12,6 +17,8 @@
   interface Props {
     /** "macbook pro" | "mac studio" | "mac mini" etc. */
     deviceType: string;
+    /** Names the graphics card on a device that computes on one */
+    chip?: string;
     /** Center X coordinate in SVG space */
     cx: number;
     /** Center Y coordinate in SVG space */
@@ -26,6 +33,7 @@
 
   let {
     deviceType,
+    chip,
     cx,
     cy,
     size = 60,
@@ -190,6 +198,19 @@
     fill="rgba(0,0,0,0.35)"
     rx="1"
   />
+{:else if modelLower === NVIDIA_MODEL}
+  <g transform="translate({cx}, {cy})">
+    {@html graphicsCardSvg({
+      width: size * 1.9,
+      height: size * 0.9,
+      memoryPercent: ramPercent,
+      clipId: `di-card-${uid}`,
+      label: graphicsCardLabel(chip),
+      stroke: wireColor,
+      strokeWidth,
+      memoryColor: exoYellow(0.75),
+    })}
+  </g>
 {:else}
   <!-- MacBook Pro -->
   <defs>

@@ -160,10 +160,10 @@ speeds are token/s, the median of three runs after a warm-up. All models are 4-b
 
 | Model | Runs on | Question | Code | Long text | Wait for the long text's first token |
 |---|---|---|---|---|---|
-| Llama 3.2 1B, 0.7 GB | PC only | 619 | 585 | 420 | 0.23 s |
+| Llama 3.2 1B, 0.7 GB | PC only | 568 | 592 | 365 | 0.28 s |
 | Llama 3.2 1B | MacBook only | 89 | 87 | 64 | 4.1 s |
 | Llama 3.2 1B | Mac mini only | 78 | 73 | 54 | 4.8 s |
-| Llama 3.2 1B | PC 8 + MacBook 6 + mini 2 layers | 61 | 60 | 54 | 3.6 s |
+| Llama 3.2 1B | PC 8 + MacBook 7 + mini 1 layers | 83 | 84 | 75 | 3.9 s |
 | Llama 3.2 1B | MacBook 12 + mini 4 layers | 51 | 51 | 44 | 4.9 s |
 | Qwen3 30B A3B, 17.6 GB | PC 25 + MacBook 23 layers | 35 | 33 | 27 | 12.4 s |
 | Qwen4 35B A3B, 20.6 GB | PC 20 + MacBook 20 layers | 25 | 24 | 21 | 14.7 s |
@@ -171,7 +171,7 @@ speeds are token/s, the median of three runs after a warm-up. All models are 4-b
 What that means:
 
 - A model that fits on the graphics card should stay there. Split over three devices the small
-  one is about ten times slower.
+  one is about seven times slower.
 - Qwen3 30B and Qwen4 35B fit on none of the three devices. Split over two, they answer at 25
   to 35 token/s, faster than most people read.
 - Reading long texts is where a split hurts most.

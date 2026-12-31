@@ -27,12 +27,14 @@ case "${1:-}" in
     pkill -INT -f "$(dirname "$here")/.venv/bin/exo"
     each_mac "launchctl kill INT $service" ;;
   status)
-    curl -sf -m 5 http://localhost:52415/state | python3 -c '
+    state=$(curl -sf -m 5 http://localhost:52415/state) ||
+      { echo "exo is not answering on this PC"; exit 1; }
+    python3 -c '
 import json, sys
 state = json.load(sys.stdin)
 for node, who in state["nodeIdentities"].items():
     memory = state["nodeMemory"].get(node, {}).get("ramAvailable", {}).get("inBytes", 0)
     print(node[:8], who.get("friendlyName"), who.get("chipId"), f"{memory / 1e9:.1f} GB free")
-' || echo "exo is not answering on this PC" ;;
+' <<<"$state" ;;
   *) echo "usage: $0 start|stop|status"; exit 2 ;;
 esac

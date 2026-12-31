@@ -34,5 +34,10 @@ cat >"$plist" <<PLIST
 PLIST
 plutil -lint "$plist"
 launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+# bootout returns before a running exo has stopped, and bootstrap fails until it has
+for _ in $(seq 30); do
+  launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1 || break
+  sleep 1
+done
 launchctl bootstrap "gui/$(id -u)" "$plist"
 echo "Panel: http://$(hostname -s).local:52415"

@@ -26,6 +26,7 @@ from mlx_lm.models.cache import KVCache
 from mlx_lm.models.deepseek_v3 import DeepseekV3Model
 from mlx_lm.tokenizer_utils import TokenizerWrapper
 
+from exo.shared.constants import EXO_MODELS_FROM_SHARE
 from exo.shared.models.model_cards import ModelId
 from exo.worker.engines.mlx.constants import TRUST_REMOTE_CODE
 from exo.worker.engines.mlx.models.registry import (
@@ -195,7 +196,14 @@ def load_model_checked(model_path: Path) -> nn.Module:
     on an mlx-lm without cross-layer indexer sharing.
     """
     loaded_names: set[str] = set()
-    with _record_loaded_weight_names(loaded_names):
+    # A model that adjusts its weights as they load does so on the GPU, which waits for the
+    # files. macOS ends GPU work that waits for seconds, as it does on a network folder.
+    device = (
+        mx.stream(mx.Device(mx.cpu))
+        if EXO_MODELS_FROM_SHARE
+        else contextlib.nullcontext()
+    )
+    with device, _record_loaded_weight_names(loaded_names):
         model, _ = load_model(
             model_path, lazy=True, strict=False, get_model_classes=get_model_classes
         )

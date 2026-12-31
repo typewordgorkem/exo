@@ -149,6 +149,25 @@ def _cycle_download_score(
     )
 
 
+def starting_at_the_files(
+    cycle: Cycle,
+    model_id: ModelId,
+    download_status: Mapping[NodeId, Sequence[DownloadProgress]],
+) -> Cycle:
+    """The same ring, starting at a node with its own copy of the model rather than one that
+    may read it over the network (a read-only folder). The first layers can read from the
+    files at every token: Qwen4's n-gram table stays there."""
+    for index, node_id in enumerate(cycle):
+        if any(
+            isinstance(progress, DownloadCompleted)
+            and not progress.read_only
+            and progress.shard_metadata.model_card.model_id == model_id
+            for progress in download_status.get(node_id, [])
+        ):
+            return Cycle(cycle.node_ids[index:] + cycle.node_ids[:index])
+    return cycle
+
+
 def _not_enough_memory(
     request: PlacementRequest,
     cycles: Sequence[Cycle],
@@ -475,6 +494,10 @@ def place_instance(
                 start=Memory(),
             ),
         ),
+    )
+
+    selected_cycle = starting_at_the_files(
+        selected_cycle, request.model_card.model_id, resolved_download_status
     )
 
     # Single-node: force Pipeline/Ring (Tensor and Jaccl require multi-node)

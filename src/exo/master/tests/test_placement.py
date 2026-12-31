@@ -7,6 +7,7 @@ from exo.master.placement import (
     memory_once_loaded,
     place_instance,
     removal_events,
+    starting_at_the_files,
 )
 from exo.master.tests.conftest import (
     create_node_memory,
@@ -30,7 +31,7 @@ from exo.shared.types.profiling import (
     NodeNetworkInfo,
     NodeRdmaCtlStatus,
 )
-from exo.shared.types.topology import Connection, SocketConnection
+from exo.shared.types.topology import Connection, Cycle, SocketConnection
 from exo.shared.types.worker.downloads import (
     DownloadCompleted,
     DownloadFailed,
@@ -825,6 +826,28 @@ def test_placement_prefers_cycle_with_downloaded_model(
     instance = list(placements.values())[0]
     assigned_nodes = set(instance.shard_assignments.node_to_runner.keys())
     assert assigned_nodes == {node_b}
+
+
+def test_a_ring_starts_at_the_node_with_its_own_copy(model_card: ModelCard) -> None:
+    """The first layers may read from the files at every token, so not over the network."""
+    shared, waiting, own = NodeId(), NodeId(), NodeId()
+    shard_meta = _make_shard_metadata(model_card)
+    status = {
+        node: [
+            DownloadCompleted(
+                node_id=node,
+                shard_metadata=shard_meta,
+                total=model_card.storage_size,
+                read_only=node == shared,
+            )
+        ]
+        for node in (shared, own)
+    }
+    ring = Cycle([shared, waiting, own])
+
+    started = starting_at_the_files(ring, model_card.model_id, status)
+    assert started.node_ids == [own, shared, waiting]
+    assert starting_at_the_files(ring, model_card.model_id, {}) == ring
 
 
 def test_placement_prefers_cycle_with_higher_download_progress(

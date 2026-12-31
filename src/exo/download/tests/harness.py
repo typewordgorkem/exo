@@ -146,6 +146,7 @@ class DownloadNode:
         worker: bool = True,
         extra_dirs: tuple[Path, ...] = (),
         read_only_dirs: tuple[Path, ...] = (),
+        from_share: bool = False,
     ) -> None:
         self.hub = hub
         self.root = root
@@ -153,6 +154,7 @@ class DownloadNode:
         self.models_dir.mkdir(parents=True, exist_ok=True)
         self.models_dirs: tuple[Path, ...] = (self.models_dir, *extra_dirs)
         self.read_only_dirs = read_only_dirs
+        self.from_share = from_share
         self.cards = {card.model_id: card for card in cards}
         self.timing = timing or Timing()
         self.offline = offline
@@ -528,6 +530,7 @@ class _Implementation:
             download_command_receiver=commands,
             event_sender=events,
             offline=node.offline,
+            from_share=node.from_share,
         )
 
     async def run(self) -> None:

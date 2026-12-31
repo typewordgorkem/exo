@@ -40,6 +40,7 @@ from exo.routing.event_router import (
     EventRouterBrokenResourceError,
     EventRouterClosedResourceError,
 )
+from exo.shared.constants import EXO_MODELS_FROM_SHARE
 from exo.shared.models import model_cards
 from exo.shared.models.model_cards import ModelCard, ModelId
 from exo.shared.types.commands import (
@@ -95,6 +96,7 @@ class DownloadCoordinator:
     download_command_receiver: Receiver[ForwarderDownloadCommand]
     event_sender: Sender[Event]
     offline: bool = False
+    from_share: bool = EXO_MODELS_FROM_SHARE
 
     _models: dict[ModelId, _Model] = field(init=False, default_factory=dict)
     _locks: Locks = field(init=False, default_factory=Locks)
@@ -286,6 +288,15 @@ class DownloadCoordinator:
     async def _fetch(self, model: _Model, running: _Running) -> Path:
         settings = self.settings
         card, progress = model.shard.model_card, running.progress
+        if self.from_share:
+            logger.info(f"Waiting for {card.model_id} to appear in the shared folder")
+            while True:
+                found = await to_thread.run_sync(
+                    store.find_complete, card.model_id, card
+                )
+                if found is not None:
+                    return found
+                await anyio.sleep(settings.progress_interval)
         for attempt in (1, 2):
             async with Hub.connect(
                 connect_timeout=settings.connect_timeout,

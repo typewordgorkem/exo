@@ -612,6 +612,27 @@ async def test_partial_model_in_read_only_dir_downloads_to_writable_dir(
         assert isinstance(status, DownloadCompleted) and not status.read_only
 
 
+async def test_a_device_reading_a_shared_folder_waits_for_the_model(
+    hub: FakeHub, repo: FakeRepo, tmp_path: Path, read_only_dir: Path
+) -> None:
+    async with node_for(
+        hub,
+        repo,
+        tmp_path,
+        worker=False,
+        read_only_dirs=(read_only_dir,),
+        from_share=True,
+    ) as node:
+        await node.start_download(REPO)
+        await asyncio.sleep(0.3)
+        assert isinstance(node.status(REPO), DownloadOngoing)
+
+        put_files(read_only_dir / ModelId(REPO).normalize(), expected_files(repo))
+        status = await node.wait_for(REPO, DownloadCompleted)
+        assert isinstance(status, DownloadCompleted) and status.read_only
+        assert hub.body_bytes() == 0
+
+
 async def test_delete_never_touches_read_only_dir(
     hub: FakeHub, repo: FakeRepo, tmp_path: Path, read_only_dir: Path
 ) -> None:

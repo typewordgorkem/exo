@@ -56,6 +56,12 @@ EXO_MODELS_DIRS: tuple[Path, ...] = tuple(
 )
 EXO_MODELS_READ_ONLY_DIRS: tuple[Path, ...] = _EXO_MODELS_READ_ONLY_DIRS_ENV
 
+# This device never downloads: another one does, into a folder this one reads (one of
+# EXO_MODELS_READ_ONLY_DIRS). A model that isn't there yet is waited for.
+EXO_MODELS_FROM_SHARE = (
+    os.environ.get("EXO_MODELS_FROM_SHARE", "false").lower() == "true"
+)
+
 _RESOURCES_DIR_ENV = os.environ.get("EXO_RESOURCES_DIR", None)
 RESOURCES_DIR = (
     find_resources() if _RESOURCES_DIR_ENV is None else Path.home() / _RESOURCES_DIR_ENV

@@ -1,4 +1,6 @@
+use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use tokio::task::JoinHandle;
 use zenoh::{Result, Session as ZSession, config::Locator};
@@ -45,6 +47,41 @@ pub fn cfg(identity: &str, listen_port: u16) -> Result<zenoh::Config> {
     Ok(cfg)
 }
 
+/// Decides which side of a pair connects. The one with the greater zid dials, so two nodes
+/// don't dial each other at once. But it may never hear our address: a switch that snoops
+/// multicast stops passing Hellos on to a node a few minutes after it joined the group, when
+/// no router on the network asks who is in it. We still get its answers to our own Hellos, so
+/// after a few of those in a row (one a second) we dial anyway. zenoh ignores the dial if the
+/// two are connected by then.
+struct Dialler {
+    ours: ZenohId,
+    answers: HashMap<ZenohId, (u32, Instant)>,
+}
+
+impl Dialler {
+    const ANSWERS_BEFORE_DIALLING: u32 = 5;
+    const IN_A_ROW: Duration = Duration::from_secs(4);
+
+    fn new(ours: ZenohId) -> Self {
+        Self {
+            ours,
+            answers: HashMap::new(),
+        }
+    }
+
+    fn should_dial(&mut self, peer: ZenohId, now: Instant) -> bool {
+        if peer <= self.ours {
+            return true;
+        }
+        self.answers
+            .retain(|_, (_, last)| now.duration_since(*last) < Self::IN_A_ROW);
+        let (count, last) = self.answers.entry(peer).or_insert((0, now));
+        *count = count.saturating_add(1);
+        *last = now;
+        *count > Self::ANSWERS_BEFORE_DIALLING
+    }
+}
+
 /// Opens this node's session. It connects only to nodes with the same `namespace`,
 /// `wire_version` (exo's WIRE_VERSION) and `build_id`: see `wire`. Exos from before wire
 /// versions are recognised under `namespace`, and under `pre_gate_namespace` if given.
@@ -74,6 +111,7 @@ pub async fn open(
     )
     .await?;
     let _jh = Arc::new(AbortOnDrop(tokio::task::spawn(async move {
+        let mut dialler = Dialler::new(runtime.zid().into());
         loop {
             let Ok(discovered) = discovery.next().await.inspect_err(|e| {
                 log::warn!("discovery error {e}");
@@ -81,8 +119,8 @@ pub async fn open(
                 continue;
             };
 
-            if discovered.zid > runtime.zid() {
-                log::debug!("not connecting to peer with greater zid");
+            if !dialler.should_dial(discovered.zid, Instant::now()) {
+                log::debug!("leaving the dial to the peer with greater zid");
                 continue;
             }
 
@@ -142,6 +180,21 @@ mod tests {
             membership::LEASE.as_millis(),
             "zenoh's lease, in ms"
         );
+    }
+
+    #[test]
+    fn the_lesser_zid_dials_only_when_the_greater_one_does_not() {
+        let [lesser, greater]: [ZenohId; 2] = ["1f", "2f"].map(|zid| zid.parse().expect("a zid"));
+        let start = Instant::now();
+        let at = |seconds| start + Duration::from_secs(seconds);
+
+        assert!(Dialler::new(greater).should_dial(lesser, start));
+
+        let mut dialler = Dialler::new(lesser);
+        assert!((0..5).all(|second| !dialler.should_dial(greater, at(second))));
+        assert!(dialler.should_dial(greater, at(5)));
+        // After a silence the greater one gets its chance again
+        assert!(!dialler.should_dial(greater, at(60)));
     }
 
     /// exo uses zenoh for pub/sub and liveliness only. A plugin marked required that fails to
